@@ -138,13 +138,27 @@ jobs:
 
       - name: Convert image to qcow2
         run: |
+          set -euo pipefail
           SRC="${{ github.workspace }}/bin/targets/x86/64"
-          IMG_GZ=$(ls "$SRC"/*squashfs-combined-efi.img.gz | head -n1)
+          OUT="${{ github.workspace }}/immortalwrt-x86-64-generic-squashfs-combined-efi.qcow2"
+          shopt -s nullglob
+          imgs=("$SRC"/*squashfs-combined-efi.img.gz)
+          [ ${#imgs[@]} -gt 0 ] || { echo "::error::no *squashfs-combined-efi.img.gz under $SRC"; exit 1; }
+          IMG_GZ="${imgs[0]}"
+          echo "source image: $IMG_GZ"
           command -v qemu-img >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-utils; }
-          gzip -dc "$IMG_GZ" > /tmp/root.img
-          qemu-img convert -f raw -O qcow2 /tmp/root.img "${{ github.workspace }}/immortalwrt-x86-64-generic-squashfs-combined-efi.qcow2"
-          rm -f /tmp/root.img
-          ls -lh "${{ github.workspace }}"/*.qcow2
+          RAW=/tmp/root.img
+          set +e
+          gzip -dc "$IMG_GZ" > "$RAW"
+          rc=$?
+          set -e
+          # gzip: 0 = ok, 2 = warning ("trailing garbage ignored", the stream itself verified fine), 1 = real error
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then echo "::error::gzip failed with exit code $rc"; exit "$rc"; fi
+          [ -s "$RAW" ] || { echo "::error::decompressed image is empty"; exit 1; }
+          qemu-img convert -f raw -O qcow2 "$RAW" "$OUT"
+          rm -f "$RAW"
+          qemu-img info "$OUT"
+          ls -lh "$OUT"
 
       - name: Create info
         run: |
