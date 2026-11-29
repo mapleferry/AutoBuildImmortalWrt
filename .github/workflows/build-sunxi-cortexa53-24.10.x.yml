@@ -32,6 +32,7 @@ on:
           - 24.10.4
           - 24.10.5
           - 24.10.6
+          - 24.10.7
       enable_store:
         description: "集成 store 商店"
         required: false
@@ -72,7 +73,7 @@ jobs:
       - name: Set executable permissions
         run: |
           chmod +x ${{ github.workspace }}/sunxi-cortexa53/build24.sh
-      
+
       - name: Enable Store integration
         run: |
           if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
@@ -81,7 +82,7 @@ jobs:
           else
             echo "❎ 未启用 luci-app-store"
           fi
-      
+
       - name: Build sunxi-cortexa53 ImmpotalWrt 24.10.x
         run: |
           profiles="${{ github.event.inputs.profile }}"
@@ -103,12 +104,12 @@ jobs:
           esac
           echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
           luci_version="${{ github.event.inputs.luci_version }}"
-          
+
           IFS=',' read -r -a profile_array <<< "$profiles"
-          
+
           for profile in "${profile_array[@]}"; do
             echo "Building for profile: $profile"
-            
+
             docker run --rm -i \
               --user root \
               -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
@@ -122,7 +123,7 @@ jobs:
               immortalwrt/imagebuilder:sunxi-cortexa53-openwrt-${luci_version} /bin/bash /home/build/immortalwrt/build.sh
           done
 
-     
+
       - name: Create info
         run: |
           if [ "${{ github.event.inputs.include_docker }}" == "yes" ]; then
