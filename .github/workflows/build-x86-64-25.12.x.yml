@@ -130,6 +130,16 @@ jobs:
           immortalwrt/imagebuilder:x86-64-openwrt-${luci_version} /bin/bash /home/build/immortalwrt/build.sh
           
 
+      - name: Convert image to qcow2
+        run: |
+          SRC="${{ github.workspace }}/bin/targets/x86/64"
+          IMG_GZ=$(ls "$SRC"/*squashfs-combined-efi.img.gz | head -n1)
+          command -v qemu-img >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-utils; }
+          gzip -dc "$IMG_GZ" > /tmp/root.img
+          qemu-img convert -f raw -O qcow2 /tmp/root.img "${{ github.workspace }}/immortalwrt-x86-64-generic-squashfs-combined-efi.qcow2"
+          rm -f /tmp/root.img
+          ls -lh "${{ github.workspace }}"/*.qcow2
+
       - name: Create info
         run: |
           cat > ${{ github.workspace }}/router-info.md <<EOF
@@ -150,13 +160,19 @@ jobs:
             echo -e "\n#### 不带docker" >> ${{ github.workspace }}/router-info.md
           fi
 
+      - name: Get build date
+        id: date
+        run: echo "date=$(TZ='Asia/Shanghai' date +%Y.%m.%d)" >> "$GITHUB_OUTPUT"
+
       - name: Upload ImmortWrt as release assets
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: Autobuild-x86-64
+          tag_name: x86-64-25.12-${{ steps.date.outputs.date }}
+          name: ImmortalWrt x86-64 25.12 (${{ github.event.inputs.luci_version }}) ${{ steps.date.outputs.date }}
           body_path: ${{ github.workspace }}/router-info.md
           files: |
             ${{ github.workspace }}/bin/targets/x86/64/*squashfs-combined-efi.img.gz
+            ${{ github.workspace }}/*.qcow2
           token: ${{ secrets.GITHUB_TOKEN }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
