@@ -134,12 +134,14 @@ jobs:
         run: |
           set -euo pipefail
           SRC="${{ github.workspace }}/bin/targets/x86/64"
-          OUT="${{ github.workspace }}/immortalwrt-x86-64-generic-squashfs-combined-efi.qcow2"
           shopt -s nullglob
           imgs=("$SRC"/*squashfs-combined-efi.img.gz)
           [ ${#imgs[@]} -gt 0 ] || { echo "::error::no *squashfs-combined-efi.img.gz under $SRC"; exit 1; }
           IMG_GZ="${imgs[0]}"
+          # 与 img.gz 同名（含固件版本号），只把后缀换成 .qcow2
+          OUT="${{ github.workspace }}/$(basename "${IMG_GZ%.img.gz}").qcow2"
           echo "source image: $IMG_GZ"
+          echo "output image: $OUT"
           command -v qemu-img >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-utils; }
           RAW=/tmp/root.img
           set +e
